@@ -88,6 +88,18 @@ There is no single "letter language" field, and the right one differs by letter 
   text (e.g. a title alert's name, in `notification_data/description`): a policy question, not
   an XPath one. Verify each letter separately.
 
+## Notification XML: which event (New Gen letter)
+
+- One New Gen letter (code `NotificationsNgLetter`, "User Notifications (New Gen)") carries many
+  events: Rialto title alerts, Rialto order and upload messages, EBA, completed jobs, shared
+  Analytics reports, comment tags. `/notification_data/type` names the event (e.g.
+  `RIALTO_TITLE_ALERT`, `JOB_COMPLETED`). `category` (e.g. `Market`) is too broad to tell them apart.
+- To customize one event, branch on `type` and give every other value the default content.
+  Ex Libris's own list may be incomplete, so an unknown value must fall to the default branch.
+- Use the absolute path, `/notification_data/type`. Ex Libris's example tests a bare `type`,
+  which is empty in a template that matches `/`; then every notification takes the
+  `otherwise` branch.
+
 ## Patron data
 
 Real notification XML contains patron PII (names, emails, addresses, barcodes). Keep raw exports
@@ -102,6 +114,7 @@ library fields only, never patron values.
 - Signing from `user/library_code`.
 - Byte-comparing an XSL fetched from Alma with the repo copy.
 - Reading a `400` on a letter code as "not available through the API" instead of "wrong code".
+- Testing a bare `type` in a New Gen letter whose template matches `/` (always empty).
 
 ## TAU specifics
 
