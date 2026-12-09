@@ -12,9 +12,20 @@ Commands:
                   + latest.md), then git-commit the handoffs repo.
   latest          Print path of latest.md for the current project, or NONE.
   list            List archived handoffs for the current project, newest first.
+  for-session <id>
+                  Print the newest handoff saved by that Claude session (any
+                  project), or NONE.
+
+Every saved handoff starts with one stamp line, an HTML comment that does not
+render:  <!-- handoff: session=<id> pid=<pid> saved=<ISO time> branch=<b> cwd=<path> -->
+The session id comes from CLAUDE_CODE_SESSION_ID (Claude Code sets it). A copy
+also goes to <project>/by-session/<id>.md, so two sessions in one repo never
+overwrite each other's handoff, and tools (the agent board) can tell whether a
+given session saved its history after its last turn.
 """
 
 import datetime
+import os
 import re
 import shutil
 import subprocess
@@ -72,24 +83,63 @@ def cmd_resolve():
     print(f"latest: {d / 'latest.md'}")
 
 
+STAMP_RE = re.compile(r"^<!-- handoff: (.*?) -->\n?")
+SAFE_ID = re.compile(r"^[A-Za-z0-9-]{1,64}$")
+
+
+def current_branch():
+    try:
+        return run(["git", "branch", "--show-current"]).stdout.strip() or "-"
+    except subprocess.CalledProcessError:
+        return "-"
+
+
+def stamp_line(now):
+    sid = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+    if not SAFE_ID.match(sid):
+        sid = "unknown"
+    pid = os.environ.get("CLAUDE_PID", "")
+    pid = pid if pid.isdigit() else "-"
+    saved = now.astimezone().isoformat(timespec="seconds")
+    cwd = str(Path.cwd()).replace(" ", "%20")
+    return sid, (f"<!-- handoff: session={sid} pid={pid} saved={saved} "
+                 f"branch={current_branch()} cwd={cwd} -->\n")
+
+
 def cmd_save(src):
     src = Path(src)
     if not src.is_file():
         sys.exit(f"error: no such file: {src}")
     ensure_repo()
     d = project_dir()
-    stamp = datetime.datetime.now().strftime("%Y-%m-%d-%H%M")
-    archive = d / f"{stamp}.md"
-    if archive.exists():  # two saves in the same minute
-        archive = d / f"{stamp}-{datetime.datetime.now().strftime('%S')}.md"
-    shutil.copy2(src, archive)
-    shutil.copy2(src, d / "latest.md")
+    now = datetime.datetime.now()
+    sid, line = stamp_line(now)
+    body = STAMP_RE.sub("", src.read_text(encoding="utf-8"), count=1)
+    text = line + body
+    stamp = now.strftime("%Y-%m-%d-%H%M")
+    tag = sid[:8] if sid != "unknown" else now.strftime("%S")
+    archive = d / f"{stamp}-{tag}.md"
+    if archive.exists():  # same session, same minute
+        archive = d / f"{stamp}-{tag}-{now.strftime('%S')}.md"
+    archive.write_text(text, encoding="utf-8")
+    (d / "latest.md").write_text(text, encoding="utf-8")
+    if sid != "unknown":
+        (d / "by-session").mkdir(exist_ok=True)
+        (d / "by-session" / f"{sid}.md").write_text(text, encoding="utf-8")
     run(["git", "add", "-A"], cwd=HANDOFFS_ROOT)
     msg = f"handoff: {project_slug()} {stamp}"
     run(["git", "commit", "-m", msg], cwd=HANDOFFS_ROOT)
     print(f"saved: {archive}")
     print(f"latest: {d / 'latest.md'}")
     print(f"committed: {msg}")
+
+
+def cmd_for_session(sid):
+    if not SAFE_ID.match(sid or ""):
+        sys.exit("error: bad session id")
+    hits = sorted(HANDOFFS_ROOT.glob(f"*/by-session/{sid}.md"),
+                  key=lambda f: f.stat().st_mtime, reverse=True)
+    print(hits[0] if hits else "NONE")
 
 
 def cmd_latest():
@@ -100,7 +150,7 @@ def cmd_latest():
 def cmd_list():
     d = project_dir()
     archives = sorted(
-        (f for f in d.glob("*.md") if f.name != "latest.md"),
+        (f for f in d.glob("*.md") if f.name != "latest.md"),  # by-session/ is a subfolder
         key=lambda f: f.stat().st_mtime,
         reverse=True,
     )
@@ -125,6 +175,10 @@ def main():
         cmd_latest()
     elif cmd == "list":
         cmd_list()
+    elif cmd == "for-session":
+        if len(sys.argv) != 3:
+            sys.exit("usage: handoff.py for-session <session-id>")
+        cmd_for_session(sys.argv[2])
     else:
         sys.exit(f"unknown command: {cmd}\n{__doc__}")
 

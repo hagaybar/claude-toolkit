@@ -31,3 +31,4 @@ jobs:
           python-version: "3.12"
       - run: pip install pytest
       - run: python -m pytest -q skills/html-dashboard
+      - run: python -m pytest -q skills/session-handoff

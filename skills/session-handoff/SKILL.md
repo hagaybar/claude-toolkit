@@ -29,8 +29,14 @@ Handoffs live at **user level**, outside project repos, in `~/.claude/handoffs/`
 ├── .git
 └── <project-slug>/
     ├── latest.md                  # copy of the newest handoff
-    └── 2026-07-08-1432.md         # timestamped archive
+    ├── 2026-07-08-1432-1a2b3c4d.md   # timestamped archive (+ first 8 chars of the session id)
+    └── by-session/<session-id>.md    # newest handoff of each session; sessions never overwrite each other
 ```
+
+`save` puts one stamp line at the top of every handoff (an HTML comment, invisible when rendered):
+`<!-- handoff: session=<id> pid=<pid> saved=<ISO time> branch=<b> cwd=<path> -->`.
+The session id comes from `CLAUDE_CODE_SESSION_ID`. Don't write the stamp yourself; the script replaces any old one.
+The agent board uses it: a session whose handoff was saved after its last turn counts as finished, safe to end.
 
 Use the helper script for all path resolution, initialization, and committing — do not hand-roll these operations:
 
@@ -39,6 +45,7 @@ python <skill-dir>/scripts/handoff.py resolve   # prints project slug + paths fo
 python <skill-dir>/scripts/handoff.py save <tmpfile>   # installs tmpfile as new handoff, updates latest.md, git-commits
 python <skill-dir>/scripts/handoff.py latest    # prints path of latest handoff for cwd's project (or NONE)
 python <skill-dir>/scripts/handoff.py list      # lists all archived handoffs for cwd's project
+python <skill-dir>/scripts/handoff.py for-session <id>   # newest handoff of that session, any project (or NONE)
 ```
 
 The script derives the project slug from the git remote URL (falling back to directory name), so the same project resolves to the same slug from any worktree or clone.
