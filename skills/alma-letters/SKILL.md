@@ -53,6 +53,11 @@ claim for a production change.
 | New-Gen letters resolve `xsl:include` too | Shared components work for them, not only for classic letters |
 | An upload takes effect after a delay (seen 20 to ~50 min, irregular) | Put a visible version marker in test copies and wait before judging |
 
+To upload to the Sandbox, use the tool in the letters repo rather than writing a new script
+(see TAU specifics). It backs up the Sandbox copy, can refuse to overwrite a copy that is not the
+version you expect, and reads the letter back to confirm. Never upload to production: letters
+there change only by hand.
+
 Local rendering with `lxml`/libxslt (XSLT 1.0) approximates Alma well enough to prove a change
 preserves output; **the Alma Sandbox is always the final gate.**
 
@@ -119,6 +124,7 @@ library fields only, never patron values.
 ## TAU specifics
 
 Library codes and IDs, per-letter analysis, the verification protocol and the tools
-(`check_templates.py`, `render_diff.py`, `xml_fingerprint.py`, `letter_prod_snapshot.py`) are in
+(`check_templates.py`, `render_diff.py`, `xml_fingerprint.py`, `letter_prod_snapshot.py`,
+`letter_sb_upload.py` for Sandbox uploads) are in
 the TAU-Alma-letters repo (`dev` branch): `docs/alma-xslt-findings.md`,
 `docs/verification-protocol.md`, `docs/signature-per-letter-analysis.md`.
