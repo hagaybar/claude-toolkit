@@ -100,6 +100,26 @@ There is no single "letter language" field, and the right one differs by letter 
   which is empty in a template that matches `/`; then every notification takes the
   `otherwise` branch.
 
+## Notification XML: loans and renewal status (Courtesy letter)
+
+- The Courtesy letter (code `FulUserLoansCourtesyLetter`, subject "Courtesy Notice") is sent by
+  the nightly job *Send Courtesy Notices and Handle Loan Renewals* for regular loans that are due
+  soon and could not be renewed automatically (a renewal rule's conditions not met, or a block on
+  the patron or item). Short loans get the Short Loan Letter instead; a successful automatic
+  renewal gets the Automatic Loans Renew Notice, and only if the job has *Notify Automatic
+  Renewals* set.
+- One letter per patron lists all their loans: `notification_data/item_loans/item_loan`, each with
+  `title`, `item_description`, `barcode`, `library_name`, `new_due_date_str` and `renew_status`.
+- **`renew_status` is Alma's renewal outcome for that loan**, printed as is. The possible values
+  are the renewal status codes Ex Libris lists under "Courtesy Letter" on
+  [Configuring Alma Letters](https://knowledge.exlibrisgroup.com/Alma/Product_Documentation/010Alma_Online_Help_(English)/050Administration/050Configuring_General_Alma_Functions/070Configuring_Alma_Letters)
+  (e.g. `401171`: request on the item; `4800100`: maximum renewals exceeded; also `401193`
+  Renewed Successfully). That page never names the field. Not yet seen in real XML: whether the
+  field holds the message text or the code, and whether it is translated per patron language.
+- Grouping loans by library in XSLT 1.0: a Muenchian key on `library_name`
+  (`xsl:key match="item_loans/item_loan" use="library_name"`). Contact details looked up by
+  library **name** break silently when a library is renamed in Alma.
+
 ## Patron data
 
 Real notification XML contains patron PII (names, emails, addresses, barcodes). Keep raw exports
